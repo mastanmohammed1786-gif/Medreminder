@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedReminder | Healthcare Assistant</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts: Poppins -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <!-- Tesseract OCR -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="glass-bg">
+
+    <nav class="navbar navbar-expand-lg navbar-light glass-navbar sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold d-flex align-items-center" href="#">
+                <i class="bi bi-capsule-pill me-2 fs-3 text-cyan"></i> MedReminder <span class="ms-1 fw-light opacity-75">Pro</span>
+            </a>
+            <div class="d-flex align-items-center">
+                <div class="text-primary small me-3 text-end">
+                    <div id="live-clock" class="fw-bold fs-5 text-primary"></div>
+                    <div id="live-date" style="font-size: 0.7rem; opacity: 0.8;"></div>
+                </div>
+                <button class="btn btn-settings-glass" data-bs-toggle="modal" data-bs-target="#settingsModal">
+                    <i class="bi bi-gear-fill fs-5"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-5 animate-fade-in">
+        <div class="row g-4">
+            <!-- Medicine Entry Form -->
+            <div class="col-lg-4">
+                <div class="glass-card p-3">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h5 class="card-title mb-0 fw-bold">Schedule Dose</h5>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-primary-glass rounded-pill px-3" onclick="document.getElementById('scanInput').click()">
+                                    <i class="bi bi-camera-fill me-1"></i> Capture Medicine
+                                </button>
+                                <button type="button" id="liveCameraBtn" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                    <i class="bi bi-camera-video-fill me-1"></i> Live Camera
+                                </button>
+                            </div>
+                        </div>
+                        <input type="file" id="scanInput" accept="image/*" capture="environment" class="d-none">
+                        <div id="liveCameraContainer" class="mb-3 d-none">
+                            <div class="position-relative bg-dark rounded-3 overflow-hidden shadow-sm">
+                                <video id="videoFeed" autoplay playsinline class="w-100" style="object-fit: cover; min-height: 250px;"></video>
+                                <div class="position-absolute bottom-0 start-0 end-0 p-2 d-flex justify-content-center gap-2 bg-dark bg-opacity-50">
+                                    <button type="button" id="takeSnapshotBtn" class="btn btn-primary btn-sm rounded-pill px-4">Capture</button>
+                                    <button type="button" id="switchCameraBtn" class="btn btn-light btn-sm rounded-circle"><i class="bi bi-arrow-repeat"></i></button>
+                                    <button type="button" id="closeCameraBtn" class="btn btn-danger btn-sm rounded-circle"><i class="bi bi-x"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="capturePreview" class="text-center mb-3 d-none">
+                            <img id="previewImg" class="img-fluid rounded-3 shadow-sm border" style="max-height: 150px;">
+                            <div id="ocrAnalysisInfo" class="mt-2 text-start p-2 rounded bg-light border d-none" style="font-size: 0.75rem;">
+                                <div class="fw-bold text-primary mb-1"><i class="bi bi-cpu-fill"></i> AI Analysis Results:</div>
+                                <div id="analysisStats"></div>
+                                <hr class="my-1">
+                                <div class="fw-bold opacity-75">Raw Text Detected:</div>
+                                <div id="rawDetectedText" class="text-muted text-break" style="max-height: 60px; overflow-y: auto;"></div>
+                            </div>
+                        </div>
+                        <div id="captureOptions" class="mb-3 d-none">
+                            <label class="form-label small fw-bold text-uppercase opacity-75 text-primary">Choose detected medicine:</label>
+                            <div id="optionsList" class="d-flex flex-wrap gap-2"></div>
+                        </div>
+                        <form id="medForm">
+                            <div class="mb-3">
+                                <label for="medName" class="form-label small fw-bold text-uppercase opacity-75">Medicine Name</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-prescription2"></i></span>
+                                    <input type="text" id="medName" class="form-control border-start-0" placeholder="e.g., Insulin" required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="instructions" class="form-label small fw-bold text-uppercase opacity-75">Instructions</label>
+                                <textarea id="instructions" class="form-control" rows="2" placeholder="e.g., Take after meals"></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label for="dosage" class="form-label small fw-bold text-uppercase opacity-75">Dosage</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-droplet"></i></span>
+                                    <input type="text" id="dosage" class="form-control border-start-0" placeholder="e.g., 10mg / 1 Tablet" required>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-4 mb-3">
+                                    <label for="medCategory" class="form-label small fw-bold text-uppercase opacity-75">Category</label>
+                                    <select id="medCategory" class="form-select">
+                                        <option value="Other">Other</option>
+                                        <option value="Diabetes">Diabetes</option>
+                                        <option value="Blood Pressure">Blood Pressure</option>
+                                        <option value="Heart">Heart</option>
+                                        <option value="Vitamins">Vitamins</option>
+                                        <option value="Antibiotics">Antibiotics</option>
+                                        <option value="Pain Relief">Pain Relief</option>
+                                        <option value="Eye Drops">Eye Drops</option>
+                                        <option value="Injections">Injections</option>
+                                    </select>
+                                </div>
+                                <div class="col-4 mb-3">
+                                    <label for="expiryDate" class="form-label small fw-bold text-uppercase opacity-75">Expiry</label>
+                                    <input type="text" id="expiryDate" class="form-control" placeholder="MM/YY">
+                                </div>
+                                <div class="col-4 mb-3">
+                                    <label for="medType" class="form-label small fw-bold text-uppercase opacity-75">Type</label>
+                                    <select id="medType" class="form-control">
+                                        <option value="Tablet">Tablet</option>
+                                        <option value="Capsule">Capsule</option>
+                                        <option value="Syrup">Syrup</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-uppercase opacity-75">Repeat Days</label>
+                                <div class="d-flex flex-wrap gap-2" id="repeatDaysContainer">
+                                    <div class="form-check form-check-inline"><input class="form-check-input day-check" type="checkbox" value="Mon" checked><label class="form-check-label small">Mon</label></div>
+                                    <div class="form-check form-check-inline"><input class="form-check-input day-check" type="checkbox" value="Tue" checked><label class="form-check-label small">Tue</label></div>
+                                    <div class="form-check form-check-inline"><input class="form-check-input day-check" type="checkbox" value="Wed" checked><label class="form-check-label small">Wed</label></div>
+                                    <div class="form-check form-check-inline"><input class="form-check-input day-check" type="checkbox" value="Thu" checked><label class="form-check-label small">Thu</label></div>
+                                    <div class="form-check form-check-inline"><input class="form-check-input day-check" type="checkbox" value="Fri" checked><label class="form-check-label small">Fri</label></div>
+                                    <div class="form-check form-check-inline"><input class="form-check-input day-check" type="checkbox" value="Sat" checked><label class="form-check-label small">Sat</label></div>
+                                    <div class="form-check form-check-inline"><input class="form-check-input day-check" type="checkbox" value="Sun" checked><label class="form-check-label small">Sun</label></div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="medNotes" class="form-label small fw-bold text-uppercase opacity-75">Special Notes</label>
+                                <textarea id="medNotes" class="form-control" rows="2" placeholder="e.g. Do not take with milk"></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-uppercase opacity-75">Reminder Interval</label>
+                                <div class="input-group">
+                                    <input type="number" id="intervalValue" class="form-control" placeholder="X" value="1">
+                                    <select id="intervalType" class="form-select">
+                                        <option value="days" selected>Days</option>
+                                        <option value="minutes">Minutes</option>
+                                        <option value="hours">Hours</option>
+                                        <option value="weekly">Weekly</option>
+                                        <option value="monthly">Monthly</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="medTime" class="form-label small fw-bold text-uppercase opacity-75">Reminder Time</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-clock"></i></span>
+                                    <input type="time" id="medTime" class="form-control border-start-0" required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-uppercase opacity-75">Snooze Duration</label>
+                                <select id="snoozeDuration" class="form-select">
+                                    <option value="1">1 Minute</option>
+                                    <option value="5" selected>5 Minutes</option>
+                                    <option value="10">10 Minutes</option>
+                                    <option value="15">15 Minutes</option>
+                                    <option value="30">30 Minutes</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-uppercase opacity-75">Alarm & Voice Mode</label>
+                                <select id="alertMode" class="form-select">
+                                    <option value="both">Alarm Sound + Voice Message</option>
+                                    <option value="alarm">Alarm Sound Only</option>
+                                    <option value="voice">Voice Message Only</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-uppercase opacity-75">Custom Alarm Sound (Optional)</label>
+                                <input type="file" id="medCustomSound" class="form-control" accept=".mp3,.wav,.ogg">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-uppercase opacity-75">Voice Message Recording</label>
+                                <div class="d-flex gap-2 align-items-center">
+                                    <button type="button" id="startRecordBtn" class="btn btn-outline-danger btn-sm">
+                                        <i class="bi bi-mic-fill"></i> Record
+                                    </button>
+                                    <button type="button" id="stopRecordBtn" class="btn btn-danger btn-sm d-none">
+                                        <i class="bi bi-stop-fill"></i> Stop
+                                    </button>
+                                    <div id="recordStatus" class="small text-muted">No recording</div>
+                                </div>
+                                <audio id="recordPreview" class="w-100 mt-2 d-none" controls></audio>
+                            </div>
+                            
+                            <button type="submit" id="setReminderBtn" class="btn btn-primary-glass w-100 fw-bold py-2">
+                                <span id="btnText" class="btn-text">Set Reminder</span>
+                                <span id="spinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                <div class="mt-4 glass-card p-3 d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center">
+                        <div class="icon-box-sm me-3"><i class="bi bi-shield-check text-success"></i></div>
+                        <span class="small fw-medium">Health Status: Protected</span>
+                    </div>
+                    <i class="bi bi-chevron-right opacity-50"></i>
+                </div>
+            </div>
+
+            <!-- List of Reminders -->
+            <div class="col-lg-8">
+                <div class="glass-card overflow-hidden h-100">
+                    <div class="card-header bg-transparent py-3 border-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0 fw-bold">Active Reminders</h5>
+                            <span class="badge bg-primary-soft text-primary px-3 py-2 rounded-pill">Daily Schedule</span>
+                        </div>
+                    </div>
+                    <div class="table-responsive px-3">
+                        <table class="table align-middle mb-0 custom-card-table">
+                            <thead>
+                                <tr>
+                                    <th class="ps-4">Medicine</th>
+                                    <th>Dosage</th>
+                                    <th>Reminder Time</th>
+                                    <th>Status / Countdown</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="medList">
+                                <!-- Data injected by app.js -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="emptyState" class="text-center py-5 d-none">
+                        <p class="text-muted">No reminders set. Stay healthy!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Image Gallery Section -->
+        <div class="row mt-5">
+            <div class="col-12">
+                <div class="glass-card p-4">
+                    <h5 class="fw-bold mb-4"><i class="bi bi-images me-2"></i>Medicine Image Gallery</h5>
+                    <div id="imageGallery" class="row g-3">
+                        <!-- Gallery items injected here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Medicine Details Modal -->
+    <div class="modal fade" id="medDetailsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content glass-modal">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Medicine Details</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="detailsModalBody">
+                    <!-- Content injected by app.js -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Full-screen Alarm Popup -->
+    <div id="alarmOverlay" class="alarm-overlay d-none">
+        <div class="alarm-content text-center">
+            <div class="alarm-icon pulse"><i class="bi bi-alarm-fill"></i></div>
+            <img id="popupMedImg" class="img-fluid rounded-4 mb-3 d-none shadow-lg" style="max-height: 300px; width: auto; border: 3px solid white;">
+            <h1 class="display-3 fw-bold mb-0" id="popupMedName">Medicine Name</h1>
+            <p class="lead mb-2" id="popupMedDosage">Dosage Info</p>
+            <p class="fw-medium mb-4" id="popupMedDetails"></p>
+            <div class="time-info mb-5">
+                <div class="row">
+                    <div class="col">
+                        <small>Current Time</small>
+                        <h2 id="popupCurrentTime">00:00</h2>
+                    </div>
+                    <div class="col">
+                        <small>Scheduled For</small>
+                        <h2 id="popupScheduledTime">00:00</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="d-grid gap-3 d-md-flex justify-content-md-center">
+                <button class="btn btn-success btn-lg px-4 py-3 fw-bold btn-alarm-action" onclick="handleAlarm('taken')">TAKEN</button>
+                <button class="btn btn-warning btn-lg px-4 py-3 fw-bold btn-alarm-action" onclick="handleAlarm('snooze')">SNOOZE</button>
+                <button class="btn btn-danger btn-lg px-4 py-3 fw-bold btn-alarm-action" onclick="handleAlarm('dismiss')">STOP</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal fade" id="settingsModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content glass-modal">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">System Settings</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-4 p-3 bg-light rounded-3 border">
+                        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-person-wheelchair me-2"></i>Elderly Accessibility</h6>
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" id="elderlyToggle" onchange="toggleAccessibility('elderly')">
+                            <label class="form-check-label fw-bold" for="elderlyToggle">Elderly Mode (Larger UI)</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="contrastToggle" onchange="toggleAccessibility('highContrast')">
+                            <label class="form-check-label fw-bold" for="contrastToggle">High Contrast Mode</label>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Select Alarm Sound</label>
+                        <select id="soundSelector" class="form-select mb-2" onchange="previewSound()">
+                            <option value="classic-bell.mp3">Classic Bell</option>
+                            <option value="digital-alarm.mp3">Digital Alarm</option>
+                            <option value="soft-chime.mp3">Soft Chime</option>
+                            <option value="emergency-alert.mp3">Emergency Alert</option>
+                        </select>
+                        <button class="btn btn-sm btn-outline-primary" onclick="previewSound()">Test Sound</button>
+                        <div id="audioError" class="text-danger small mt-2 d-none">Error loading sound file.</div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Voice Language</label>
+                        <select id="langSelector" class="form-select" onchange="saveLanguage()">
+                            <option value="en-US">English</option>
+                            <option value="hi-IN">Hindi (हिंदी)</option>
+                            <option value="te-IN">Telugu (తెలుగు)</option>
+                            <option value="ta-IN">Tamil (தமிழ்)</option>
+                            <option value="kn-IN">Kannada (ಕನ್ನಡ)</option>
+                            <option value="ml-IN">Malayalam (മലയാളം)</option>
+                            <option value="bn-IN">Bengali (বাংলা)</option>
+                            <option value="mr-IN">Marathi (मराठी)</option>
+                            <option value="ur-PK">Urdu (اردو)</option>
+                        </select>
+                        <button class="btn btn-sm btn-outline-secondary mt-2 w-100" onclick="testVoice()"><i class="bi bi-volume-up-fill me-1"></i> Voice Test</button>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Supported Voices on this Device</label>
+                        <div id="detectedVoicesList" class="small p-2 border rounded bg-light" style="max-height: 120px; overflow-y: auto; font-family: monospace;">
+                            <div class="text-muted">Detecting system voices...</div>
+                        </div>
+                        <small class="text-muted mt-1 d-block">If a language is missing, install the "Speech" pack in Windows Settings.</small>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Voice Speed</label>
+                        <select id="voiceSpeed" class="form-select">
+                            <option value="0.5">Very Slow</option>
+                            <option value="0.75">Slow</option>
+                            <option value="1" selected>Normal</option>
+                            <option value="1.5">Fast</option>
+                            <option value="2">Very Fast</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Voice Volume</label>
+                        <select id="voiceVolume" class="form-select">
+                            <option value="0.3">Low</option>
+                            <option value="0.6" selected>Medium</option>
+                            <option value="0.8">High</option>
+                            <option value="1">Maximum</option>
+                        </select>
+                    </div>
+                    <div class="mb-4 px-2">
+                        <label class="form-label fw-bold d-flex justify-content-between">Alarm Volume <span><i class="bi bi-volume-up"></i></span></label>
+                        <input type="range" id="volumeControl" class="form-range" min="0" max="1" step="0.1" value="0.8">
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Custom Notification Sound</label>
+                        <input type="file" id="customSoundInput" class="form-control" accept=".mp3,.wav,.ogg">
+                        <small class="text-muted">Upload your own alarm file</small>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="warningToggle" checked>
+                        <label class="form-check-label" for="warningToggle">Play 1-minute warning sound</label>
+                    </div>
+                    <div class="d-grid">
+                        <button class="btn btn-primary" onclick="requestNotificationPermission()">Enable Notifications</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Audio Assets -->
+    <audio id="mainAlarm" loop></audio>
+    <audio id="warningSound" src="sounds/warning.mp3"></audio>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
